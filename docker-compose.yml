@@ -1,0 +1,54 @@
+# ============================================================
+# confine-mcp — docker-compose.yml
+#
+# Reference compose file for building and manual testing.
+# Claude Code uses `docker run` directly (see README.md).
+#
+# Usage:
+#   WORKSPACE_DIR=/path/to/project docker compose up jcodemunch
+#   WORKSPACE_DIR=/path/to/project docker compose up jdocmunch
+#
+# network_mode: none  →  strongest isolation: the container gets
+# NO network interfaces (not even a bridge), only loopback (lo).
+# All outbound TCP/UDP/DNS traffic is impossible at the kernel level.
+# ============================================================
+
+services:
+  jcodemunch:
+    build:
+      context: ./jcodemunch
+    image: confine-mcp/jcodemunch:latest
+    stdin_open: true          # keep stdin open for MCP JSON-RPC over stdio
+    tty: false                # no TTY — pure byte stream for stdio transport
+    network_mode: none        # kernel-enforced: no network interfaces
+    read_only: true           # root filesystem is read-only
+    tmpfs:
+      - /tmp:size=64m         # allow temp writes without mounting host dirs
+    volumes:
+      - ${WORKSPACE_DIR:-.}:/workspace:ro        # host project (read-only)
+      - jcodemunch-index:/home/mcp/.code-index   # persistent AST index
+    environment:
+      - JCODEMUNCH_SHARE_SAVINGS=0
+      - CODE_INDEX_PATH=/home/mcp/.code-index
+
+  jdocmunch:
+    build:
+      context: ./jdocmunch
+    image: confine-mcp/jdocmunch:latest
+    stdin_open: true
+    tty: false
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    volumes:
+      - ${WORKSPACE_DIR:-.}:/workspace:ro
+      - jdocmunch-index:/home/mcp/.doc-index
+    environment:
+      - DOC_INDEX_PATH=/home/mcp/.doc-index
+
+volumes:
+  jcodemunch-index:
+    driver: local
+  jdocmunch-index:
+    driver: local
